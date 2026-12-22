@@ -53,9 +53,8 @@ Uses GTA VI's GPS-route cruise flag (`0x4000000`) to follow both manual map wayp
 | **Race** | Unlimited (`60 m/s` AI pace) | Ignores lights | Can use oncoming lane when radar confirms wide clearance |
 
 - **Live mode switching:** change modes on the fly without restarting the route.
-- **Smooth power taper** near the mode ceiling (eliminates abrupt throttle-cut / exhaust backfire spasms).
+- **Smooth power taper** near the mode speed ceiling.
 - **Automatic turn signals** in `Cruise`, `Fast`, and `Race` ahead of upcoming GPS turns and during overtakes (`Street` leaves signals to the game).
-- **Quiet HUD notifications:** hides repetitive temporary popups (*Adelantando*, *Esperando tráfico de frente*, *parking*, *stopping*, *arrived*) while still logging events to `vise.log` and showing mode switches / takeover messages.
 
 ### 2. Read-Only C++20 Vehicle Radar (`betterdriving-radar.asi` v1.2.1)
 Built because GTA VI's sphere/closest-vehicle natives can fault on half-initialized pool slots in VODKA. The plugin performs **zero memory writes and zero hooks**:
