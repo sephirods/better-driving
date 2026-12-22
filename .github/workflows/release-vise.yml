@@ -1,0 +1,50 @@
+name: Build & Release VISE Edition
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v1.8.0-vise)'
+        required: true
+        default: 'v1.8.0-vise'
+  push:
+    tags:
+      - 'v*-vise'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MinGW-w64
+        run: sudo apt-get update && sudo apt-get install -y g++-mingw-w64-x86-64 zip
+
+      - name: Build betterdriving-radar.asi
+        run: |
+          mkdir -p dist/scripts dist/plugins
+          x86_64-w64-mingw32-g++ -std=c++20 -O2 -Wall -Wextra -shared \
+            -static -static-libgcc -static-libstdc++ \
+            -Ivise/radar \
+            vise/radar/radar.cpp \
+            -o dist/plugins/betterdriving-radar.asi \
+            -Wl,--kill-at
+          cp vise/scripts/betterdriving.luau dist/scripts/betterdriving.luau
+          cp vise/README.md dist/README.md
+
+      - name: Package release archive
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          (cd dist && zip -r "../BetterDriving-VISE-${TAG}.zip" .)
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$TAG" "BetterDriving-VISE-${TAG}.zip" "dist/plugins/betterdriving-radar.asi" "dist/scripts/betterdriving.luau" \
+            --title "Better Driving — VISE Edition ($TAG)" \
+            --notes "Ready-to-install GTA VI 1.0.2.1 (VODKA + VISE) package. Extract the zip directly into your VODKA folder (places scripts/betterdriving.luau and plugins/betterdriving-radar.asi)."
