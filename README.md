@@ -1,3 +1,12 @@
+# Better Driving — VISE Edition (GTA VI 1.0.2.1 / VODKA)
+
+> **Looking for the GTA VI VODKA + VISE Luau + Smart Radar Autodrive fork?**
+> See **[`vise/README.md`](vise/README.md)** for installation, controls, features, and C++ radar build instructions.
+>
+> Ready-to-install packages (`betterdriving.luau` + precompiled `betterdriving-radar.asi`) are published under **[Releases](https://github.com/sephirods/better-driving/releases)**.
+
+---
+
 # Better Driving for PengVIn
 
 A native [PengVIn](https://radicle.network/nodes/iris.radicle.network/rad:z2K8fticzSEZb5PF9YDFk2GHY3V3b) mod for
