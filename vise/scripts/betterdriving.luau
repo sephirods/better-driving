@@ -411,6 +411,7 @@ local AP_MODE_MIN_BASE = { 0.0, 13.4, 15.6, 0.0 } -- floor (m/s) against 10 mph 
 local ap_last_cruise_pace = -1.0
 local ap_cruise_sync_at_ms = 0.0
 local ap_light_guard_until_ms = 0.0
+local ap_tl_still_since_ms = -1.0
 local ap_hit_until_ms = 0.0
 local ap_rev_log_at_ms = 0.0
 
@@ -750,9 +751,9 @@ local function is_lane_on_road(veh: string, side: number): (boolean, number, num
             end
         end
     end
-    -- Tolerate a small strip of grass/curb median: only reject when fewer than 2 samples are real asphalt.
-    local on_cnt = total_cnt - off_cnt
-    if total_cnt > 0 and on_cnt < 2 then
+    -- Require majority real asphalt across the near strip so grass medians dividing opposite
+    -- carriageways are never crossed (still tolerates up to 4 odd painted/curb samples).
+    if total_cnt > 0 and off_cnt * 2 > total_cnt then
         ap_road_dbg[tag] = string.format("asph off=%d/%d hzoff=%d bits=%s", off_cnt, total_cnt, bad_h_cnt, bits)
         return false, 0.0, 0.0, 0.0
     end
@@ -1641,9 +1642,14 @@ local function update_smart_overtake(me: string, veh: string, _wheel_speed: numb
         local elapsed_ms = now_ms - ap_overtake_started_ms
 
         -- Abort cleanly if approaching a highway exit / turn so the car aligns early.
+        -- On gentle bends during an active pass, wait until the return side clears (or 4.5 s) so the car
+        -- isn't dropped back to GPS mid-pass in the opposite lane.
         if exit_dir ~= 0 and exit_dist <= close_exit_m then
-            stop_overtake(me, veh, "gps_exit")
-            return 0.0
+            local return_side_clear = rnum(if ap_overtake_dir == 1 then "rsb" else "lsb", 0.0) < 0.5
+            if ap_overtake_holding_lane or return_side_clear or exit_angle >= 45.0 or elapsed_ms >= 4500.0 then
+                stop_overtake(me, veh, "gps_exit")
+                return 0.0
+            end
         end
 
         if ap_overtake_holding_lane then
@@ -1940,6 +1946,7 @@ local function reset_ap_state()
     ap_last_cruise_pace = -1.0
     ap_cruise_sync_at_ms = 0.0
     ap_light_guard_until_ms = 0.0
+    ap_tl_still_since_ms = -1.0
     ap_hit_until_ms = 0.0
     ap_rev_log_at_ms = 0.0
 end
@@ -2806,10 +2813,75 @@ local function drive(dt: number)
         end
     end
 
-    -- Reverse guard removed per user request so GTA's AI can reverse freely to maneuver out of tight spots.
+    -- Targeted traffic-light reverse guard (Street/Cruise) + rear-collision guard (all modes):
+    --   * Never blocks real reversing off-road (garages/parking), within 8 s of a collision, or when blocked ahead (< 12 m).
+    --   * Blocks ANY reverse speed during red light and the first 2.5 s of green-light launch (free road ahead).
+    --   * Blocks reversing into a vehicle detected behind us (< 8 m real bumper gap).
+    if state.auto == 2 and not ap_parking and on and is_land then
+        local ok_hit, did_hit = try_call("ENTITY::HAS_ENTITY_COLLIDED_WITH_ANYTHING", "h->b", veh)
+        if ok_hit and did_hit == true then
+            ap_hit_until_ms = now_ms + 8000.0
+            ap_light_guard_until_ms = 0.0
+            ap_tl_still_since_ms = -1.0
+        end
+
+        if ap_speed_mode <= 2 and now_ms > ap_hit_until_ms and not radar_car_ahead(12.0) then
+            local ok_tl, at_light = try_call("VEHICLE::IS_VEHICLE_STOPPED_AT_TRAFFIC_LIGHTS", "h->b", veh)
+            local is_at_light = ok_tl and at_light == true
+            if speed < 0.25 then
+                if ap_tl_still_since_ms < 0.0 then
+                    ap_tl_still_since_ms = now_ms
+                end
+                if is_at_light or (now_ms - ap_tl_still_since_ms) >= 1500.0 then
+                    local ok_rp, rpx, rpy, rpz = try_call("ENTITY::GET_ENTITY_COORDS", "h,b->v3", veh, true)
+                    if ok_rp and is_finite(rpx) and is_finite(rpy) and is_finite(rpz) then
+                        local ok_rd, on_road = try_call("PATH::IS_POINT_ON_ROAD", "v3->b", rpx, rpy, rpz)
+                        if ok_rd and on_road == true then
+                            ap_light_guard_until_ms = now_ms + 2500.0
+                        end
+                    end
+                end
+            elseif is_at_light then
+                ap_light_guard_until_ms = now_ms + 2500.0
+            elseif speed > 2.5 then
+                ap_tl_still_since_ms = -1.0
+            end
+        elseif speed > 2.5 or ap_speed_mode > 2 then
+            ap_tl_still_since_ms = -1.0
+        end
+
+        if speed > 0.01 then
+            local ok_rv, rvx, rvy, rvz = try_call("ENTITY::GET_ENTITY_SPEED_VECTOR", "h,b->v3", veh, false)
+            local ok_rf, rfx, rfy, rfz = try_call("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", veh)
+            if ok_rv and ok_rf and is_finite(rvx) and is_finite(rvy) and is_finite(rvz) and is_finite(rfx) and is_finite(rfy) and is_finite(rfz) then
+                local fwd_spd = rvx * rfx + rvy * rfy + rvz * rfz
+                if fwd_spd < -0.02 then
+                    local behind = radar_car_behind(8.0)
+                    local light_guard = (ap_speed_mode <= 2) and (now_ms > ap_hit_until_ms) and (now_ms < ap_light_guard_until_ms)
+                    if behind or light_guard then
+                        share = 0.0
+                        try_call("ENTITY::SET_ENTITY_VELOCITY", "h,v3->", veh, 0.0, 0.0, rvz)
+                        try_call("VEHICLE::SET_VEHICLE_FORWARD_SPEED", "h,f32,b->", veh, 0.0, false)
+                        if now_ms >= ap_rev_log_at_ms then
+                            ap_rev_log_at_ms = now_ms + 3000.0
+                            vise.log(string.format(
+                                "betterdriving: blocked %s reverse (%.1f km/h, behind=%s)",
+                                if light_guard then "traffic-light" else "rear-guard",
+                                -fwd_spd * 3.6,
+                                tostring(behind)
+                            ))
+                        end
+                    end
+                elseif fwd_spd > 2.5 and now_ms >= ap_light_guard_until_ms then
+                    ap_tl_still_since_ms = -1.0
+                end
+            end
+        end
+    end
 
     -- Fast/Race autodrive assist: smooth arrival braking ramp + cornering throttle/brake + lateral damping (land only).
     local ap_brake_decel = 0.0
+    local ap_turn_rate = 0.0
     if state.auto == 2 and not ap_parking and on and is_land then
         local ok_ac, acx, acy, _acz = try_call("ENTITY::GET_ENTITY_COORDS", "h,b->v3", veh, true)
         -- 1. Arrival ramp: smoothly drop from current cruise/race speed down to ~43 km/h at the 28 m park handoff.
@@ -2825,8 +2897,22 @@ local function drive(dt: number)
                 end
             end
         end
-        -- 2. Cornering assist (Fast/Race only, when moving fast > 18 m/s): detect turn rate & trim power / gently brake.
+        -- 2. Anticipatory GPS turn braking + cornering assist (Fast/Race only, prevents 150+ km/h spinouts into turns).
         if ap_speed_mode >= 3 then
+            if speed > 19.0 then
+                local t_dir, t_ang, t_dist = get_upcoming_gps_turn(veh, speed, 20.0)
+                if t_dir ~= 0 and t_ang >= 25.0 and t_dist < 130.0 then
+                    local corner_target = clamp(32.0 - (t_ang - 15.0) * 0.45, 11.0, 29.0)
+                    if speed > corner_target + 2.0 then
+                        local rem_t = math.max(t_dist - 12.0, 0.0)
+                        local v_allow = math.sqrt(corner_target * corner_target + 2.0 * 3.6 * rem_t)
+                        if speed > v_allow then
+                            share = math.min(share, clamp((v_allow - speed + 6.0) / 8.0, 0.12, 0.85))
+                            ap_brake_decel = math.max(ap_brake_decel, clamp((speed - v_allow) * 0.55, 0.8, 4.2))
+                        end
+                    end
+                end
+            end
             local ok_fv, fvx, fvy, _fvz = try_call("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", veh)
             if ok_fv and is_finite(fvx) and is_finite(fvy) then
                 local flen = math.sqrt(fvx * fvx + fvy * fvy)
@@ -2835,6 +2921,7 @@ local function drive(dt: number)
                     if ap_prev_fx ~= nil and ap_prev_fy ~= nil and dt >= 0.004 and dt <= 0.1 then
                         local dot = clamp(nx * ap_prev_fx + ny * ap_prev_fy, -1.0, 1.0)
                         local turn_rate = math.acos(dot) / dt -- rad/s
+                        ap_turn_rate = turn_rate
                         if speed > 18.0 and turn_rate > 0.62 then
                             -- Act only on genuinely tight corners (never gentle highway bends).
                             local severity = clamp((turn_rate - 0.62) / 0.80, 0.0, 1.0)
@@ -2952,6 +3039,16 @@ local function drive(dt: number)
                 -- Brand-new obstacle suddenly appearing right in front (< 9 m real gap).
                 share = math.min(share, 0.15)
                 ap_brake_decel = math.max(ap_brake_decel, 5.0)
+            end
+        end
+        -- Smooth high-speed braking cap so emergency stops above ~100 km/h (especially in corners)
+        -- decelerate firmly without locking the tail into a spinout.
+        if speed > 27.8 and ap_brake_decel > 0.1 then
+            if ap_turn_rate > 0.25 then
+                ap_brake_decel = math.min(ap_brake_decel, 5.2)
+                share = math.max(share, 0.25)
+            else
+                ap_brake_decel = math.min(ap_brake_decel, 6.8)
             end
         end
         -- Apply gentle longitudinal braking only when all wheels are grounded (active down to ~5 km/h for clean queue stops).

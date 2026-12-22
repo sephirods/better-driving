@@ -8,7 +8,7 @@ It preserves Better Driving's manual handling assists (steadying, road speed-lim
 
 ## Quick Install (Precompiled Release)
 
-1. Download **`BetterDriving-VISE-v1.9.2-vise.zip`** from **[Releases](https://github.com/sephirods/better-driving/releases)**.
+1. Download **`BetterDriving-VISE-v1.9.3-vise.zip`** from **[Releases](https://github.com/sephirods/better-driving/releases)**.
 2. Extract it directly into your **VODKA** directory so the files land at:
    - `VODKA/scripts/betterdriving.luau`
    - `VODKA/plugins/betterdriving-radar.asi`
@@ -71,10 +71,11 @@ Built because GTA VI's sphere/closest-vehicle natives can fault on half-initiali
 - **Open-lane hold after passing:** once a pass clears, turns the signal off and holds the open lane instead of immediately dropping back behind traffic on the GPS line — returning to normal GPS on upcoming turns/exits, new obstacles (`< 26 m`), arrival, or every `45 s`.
 - **Pre-launch acceleration hold:** while still lined up directly behind the target car (`< 32 m`) and closing faster, engine power tapers gently until the nose pulls out into the clear lane.
 - **No sudden mid-overtake whip:** if a pass lane becomes blocked or oncoming traffic enters, it aborts cleanly back into lane and respects calmer cooldowns (`lane_blocked`: `2.5 s`, `oncoming`: `2.8 s`, `stalled`: `3.0 s`).
-- **Close-range & far-range GPS turn guard:** combines long-range (`≥ 22 m`) and cached close-range (`< 22 m`) turn detectors to block starting/switching overtakes and abort early (`gps_exit`) before corners and highway exits.
-- **Grass/curb-tolerant lane check + barrier LOS probe:** tolerates a small strip of grass/curb median (requires at least 2 real asphalt points across the target strip) while probing physical walls/guardrails at `1.0 m` height.
+- **Close-range & far-range GPS turn guard:** combines long-range (`≥ 22 m`) and cached close-range (`< 22 m`) turn detectors to block starting/switching overtakes and abort early (`gps_exit`) before corners and highway exits; on gentle bends during an active pass, waits for the return lane to clear (or `≥ 45°` / `4.5 s`) so the car isn't dropped back to GPS in the opposite lane.
+- **Median-safe asphalt check + barrier LOS probe:** requires majority real asphalt across the near strip so grass medians dividing opposite carriageways are never crossed, while probing physical walls/guardrails at `1.0 m` height.
 - **Corner push (Fast/Race only):** when stopped (`< 4.3 km/h` for `1.8 s`) with your own lane clear right before a GPS turn (`≥ 25°`) blocked only by a **confirmed-stopped** (`< 3.6 km/h`) vehicle in the turn lane, gently pushes forward (`≤ 40 km/h`) around it to complete the turn.
-- **Free AI reversing:** GTA's AI is allowed to reverse freely when maneuvering out of tight spots.
+- **Anticipatory GPS turn braking & high-speed stability (Fast/Race):** smoothly eases off and brakes in a straight line before upcoming GPS turns (`≥ 25°` within `130 m`, above `~68 km/h`), and caps emergency braking above `~100 km/h` (`5.2` while turning with a `25%` power floor, `6.8` straight) to prevent spinouts.
+- **Targeted traffic-light & rear reverse guard:** in `Street` and `Cruise`, blocks reversing on-road during red lights and the first `2.5 s` of green-light launch when the lane ahead is clear (`> 12 m`) with no recent collision (`8 s`); in all modes, blocks reversing toward a vehicle behind (`< 8 m`). Real reversing off-road (garages/parking), after collisions, or when blocked ahead stays free.
 
 ### 4. Exact Kinematic Queue Stopping & Arrival Fixes
 - **Distance-based stopping behind stopped traffic:** replaces soft force-only braking with a kinematic speed clamp (`v_max = sqrt(2 * 3.8 * rem)`) active from `22 m` down to **`4.0 m` radar gap** (~4.5–5 m visually). Holds `0 km/h` while the vehicle ahead stays stopped so GTA's AI can never creep forward into its bumper, and releases immediately once it moves.

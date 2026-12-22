@@ -1,4 +1,4 @@
-# Better Driving — VISE Edition (`v1.9.2-vise`)
+# Better Driving — VISE Edition (`v1.9.3-vise`)
 
 Technical reference, architecture, changelog, and build guide for the **GTA VI 1.0.2.1 (VODKA + VISE)** edition of [mirrox1337/better-driving](https://github.com/mirrox1337/better-driving).
 
@@ -85,6 +85,13 @@ Emitted every `0.10 s` while driving:
   - `vise.on_unload()` clears `TASK::CLEAR_PED_TASKS`, `_REQUEST_AUTOPILOT_DRIVE_FLAG(false)`, `_SET_AUTOPILOT_ACTIVE(false)`, steer bias, blinkers, and cheat power multiplier.
 
 ---
+
+## Changelog (`v1.9.3-vise`)
+
+- **Median-safe asphalt check:** restored majority real-asphalt check in `is_lane_on_road` so grass medians dividing opposite carriageways are never crossed (retains `1.0 m` barrier probe height).
+- **Safer `gps_exit` return:** on gentle bends during an active pass, waits until the return side clears (or `exit_angle >= 45°` / `4.5 s`) before returning to GPS.
+- **Anticipatory GPS turn braking (Fast/Race):** smoothly slows before turns `≥ 25°` within `130 m` when driving `> 19 m/s` (`~68 km/h`), paired with a high-speed emergency braking cap above `~100 km/h` (`5.2` turning with `25%` power floor, `6.8` straight) to avoid spinouts.
+- **Targeted traffic-light & rear reverse guard:** blocks any reverse speed on-road in `Street`/`Cruise` during red lights (`IS_VEHICLE_STOPPED_AT_TRAFFIC_LIGHTS` or `≥ 1.5 s` stopped with `> 12 m` clear ahead) and the first `2.5 s` of launch, plus blocks reversing into a vehicle behind (`< 8 m`) in all modes. Keeps off-road, post-collision (`8 s`), and blocked-ahead reversing free.
 
 ## Changelog (`v1.9.2-vise`)
 
