@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g. v1.8.0-vise)'
+        description: 'Release tag (e.g. v1.9.0-vise)'
         required: true
-        default: 'v1.8.0-vise'
+        default: 'v1.9.0-vise'
   push:
     tags:
       - 'v*-vise'
@@ -33,7 +33,8 @@ jobs:
             -o dist/plugins/betterdriving-radar.asi \
             -Wl,--kill-at
           cp vise/scripts/betterdriving.luau dist/scripts/betterdriving.luau
-          cp vise/README.md dist/README.md
+          cp README.md dist/README.md
+          cp vise/README.md dist/VISE_TECH_NOTES.md
 
       - name: Package release archive
         run: |
@@ -47,4 +48,4 @@ jobs:
         run: |
           gh release create "$TAG" "BetterDriving-VISE-${TAG}.zip" "dist/plugins/betterdriving-radar.asi" "dist/scripts/betterdriving.luau" \
             --title "Better Driving — VISE Edition ($TAG)" \
-            --notes "Ready-to-install GTA VI 1.0.2.1 (VODKA + VISE) package. Extract the zip directly into your VODKA folder (places scripts/betterdriving.luau and plugins/betterdriving-radar.asi)."
+            --notes "Ready-to-install GTA VI 1.0.2.1 (VODKA + VISE) release. Extract the zip directly into your VODKA folder (places scripts/betterdriving.luau and plugins/betterdriving-radar.asi). Includes radar v1.2.1 (real vehicle dimensions, bumper-to-bumper gaps, slope-aware 200 m oncoming radar), overtake start hysteresis, pre-launch acceleration hold, close-range GPS turn guard, exact kinematic queue stopping (4 m radar gap), corner push for confirmed-stopped blockers, grass/curb tolerance, free AI reversing, arrival fix, pause detection, and clean unload cleanup. See README.md and vise/README.md for full details."

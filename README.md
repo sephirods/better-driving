@@ -1,119 +1,124 @@
 # Better Driving — VISE Edition (GTA VI 1.0.2.1 / VODKA)
 
-> **Looking for the GTA VI VODKA + VISE Luau + Smart Radar Autodrive fork?**
-> See **[`vise/README.md`](vise/README.md)** for installation, controls, features, and C++ radar build instructions.
->
-> Ready-to-install packages (`betterdriving.luau` + precompiled `betterdriving-radar.asi`) are published under **[Releases](https://github.com/sephirods/better-driving/releases)**.
+A heavily expanded **VISE Luau + C++20 Radar** fork of [mirrox1337/better-driving](https://github.com/mirrox1337/better-driving), built and live-tested on **GTA VI 1.0.2.1 (VODKA + VISE)**.
+
+It preserves Better Driving's manual handling assists (steadying, road speed-limit hold, sturdy vehicle, bulletproof tyres, seatbelt, engine power multiplier) and replaces basic autodrive with a complete **GPS-route Autodrive + read-only C++20 vehicle radar (`betterdriving-radar.asi` v1.2.1)** featuring real vehicle model dimensions, bumper-to-bumper gap math, slope-aware oncoming detection, NPC turn-signal awareness, smart overtaking, kinematic queue stopping, automatic turn signals, garage-friendly parking, and boat navigation.
 
 ---
 
-# Better Driving for PengVIn
+## Quick Install (Precompiled Release)
 
-A native [PengVIn](https://radicle.network/nodes/iris.radicle.network/rad:z2K8fticzSEZb5PF9YDFk2GHY3V3b) mod for
-GTA VI (title 1.0.2.1) for the vehicle you drive.
+1. Download **`BetterDriving-VISE-v1.9.0-vise.zip`** from **[Releases](https://github.com/sephirods/better-driving/releases)**.
+2. Extract it directly into your **VODKA** directory so the files land at:
+   - `VODKA/scripts/betterdriving.luau`
+   - `VODKA/plugins/betterdriving-radar.asi`
+3. Launch GTA VI via VODKA with **VISE** (and `vise-menu` if you want the in-game settings menu via `Insert`).
 
-Everything applies only to a vehicle you drive yourself: as a passenger nothing is touched.
+> `betterdriving.luau` still loads without `betterdriving-radar.asi`, but smart overtaking, real vehicle-size gap math, NPC blinker awareness, oncoming detection, and radar collision braking require `betterdriving-radar.asi`.
 
-Settings are under Pause → Settings → PengVIn → Mods.
+---
 
-| Setting | What it does | Default |
-|---|---|---|
-| Steady launches | Catches the tail when you pull away hard: a push against the sideways speed, whole up to 29 km/h and gone by 50 | Light |
-| Steady cornering | Takes the snap out of small slides in fast corners (up to 8 degrees, gone by 25). A slide you provoke with the handbrake or by lifting off is left alone | Light |
-| Steady motorcycles too | Half the push of a car, for motorcycles; pedal bicycles are left alone | Off |
-| More help in the rain | Up to half as much again on a wet road | On |
-| Engine power | More pull from the engine: x1.25, x1.5 or x2 | Game's own |
-| Sturdy vehicle | Axles hold, wheels stay on and the engine does not wear out | On |
-| Tyres never burst | Bullets and kerbs leave the tyres whole | Off |
-| Seatbelt | You are never thrown off a bike or out through the windscreen | On |
+## Controls
 
-## Autodrive
-
-Two actions, unbound until you bind them (Settings → PengVIn → Controls):
-
-- **Autodrive: cruise**: the game's own driver takes the wheel and drives you around.
-- **Autodrive: to the waypoint**: it drives you to the map waypoint and says when you have arrived.
-  While autodrive drives, steadying, the speed limit and the Sport gearbox are off: the game's driver is left alone.
-
-It obeys the lights and goes round other cars, at the pace you set (Calm, Normal or Fast: about 55, 70 or 110 km/h).
-Press the action again, **brake** (left trigger), or leave the vehicle to take over.
-
-## Sport gearbox
-
-**Gearbox** (Game's own, Sport; default Sport): the game's automatic gearbox shifts up early on part throttle. Sport
-keeps the gear until the revs reach a mark that rises with the throttle: 35 % of the redline with the throttle just
-open, 85 % floored. First gear, reverse, coasting and shifts under way are left to the game. Cars only.
-
-It works by lowering the "highest gear allowed" in the car's gearbox to the gear engaged while a gear is held, and
-putting the game's own value back afterwards. The gearbox's fields are facts learnt from Driving Overhaul's source.
-
-## Following the speed limit
-
-**Follow the speed limit** (Off, At the limit, +10 %, +20 %; default At the limit): on part throttle the engine is
-eased off as you near the speed limit of the road you are on, so the vehicle settles at it. Floor the throttle (the
-last tenth of its travel) and it lets go, like a kickdown. Only the engine is eased, never the brakes: over the
-limit, or downhill, the vehicle coasts. Off roads, or where the game gives no believable limit, nothing is held.
-Works with a controller and a keyboard.
-
-## Known in 1.7.4
-
-- **The Sport gearbox is not yet confirmed in the game.** 1.7.4 moves its fields to where a test drive showed them.
-  The mod checks that what it reads looks like a gearbox before it writes, and otherwise leaves it to the game and
-  logs what it read. Set *Gearbox* to *Game's own* if shifting feels wrong.
-
-## For HUD mods
-
-With **Tell HUD mods** on (the default), Better Driving writes what it is doing to
-`<mods>/.pengvin/data/better-driving/hud-state.txt`: when something changes, and every two seconds as a sign of life.
-Pulse Dash (a ViceHook speedometer) shows it. Version 1 of the file, one `key=value` a line (the
-format is `shared_text` in `src/logic.rs`, with a test that pins it):
-
-| Key | Values |
+### Controller *(active in vehicles only — never affects `LB` on foot)*
+| Input | Action |
 |---|---|
-| `v` | `1` |
-| `beat` | rises with every write: a file whose beat stands still is left over |
-| `driving` | `1` while you drive a vehicle the mod works on |
-| `gearbox`, `holding` | `game` or `sport`; `1` while Sport holds a gear |
-| `limit`, `limit_ms`, `limiting` | `on`/`off`; the road's limit in m/s (`0.0`: none here); `1` while the engine is eased off |
-| `steady`, `steadying` | `on`/`off`; `1` if it pushed within the last half second |
-| `auto` | `0` off, `1` cruising, `2` to the waypoint |
-| `power` | the engine power chosen, `1.00` for the game's own |
+| `LB + D-Pad Right` | Start Autodrive (`Street`) / step up (`Street → Cruise → Fast → Race → Off`) |
+| `LB + D-Pad Left` | Start Autodrive (`Race`) / step down (`Race → Fast → Cruise → Street → Off`) |
+| `LB + D-Pad Up` | Toggle manual steadying on / off |
+| `LB + D-Pad Down` | Toggle manual road speed-limit hold on / off |
+| `LT` (Brake) | Immediately cancel Autodrive and take back the wheel |
 
-Keys are only ever added; a reader should skip what it does not know.
+### Keyboard
+| Key | Action |
+|---|---|
+| `Numpad 1` | Start / cycle Autodrive modes |
+| `Numpad 2` | Toggle manual speed-limit hold |
+| `Numpad -` | Pause / resume manual steadying |
+| `S` (Brake) | Immediately cancel Autodrive |
+| `Insert` | Open `vise-menu` → *Extensions & Custom Menus* → *Better Driving* |
 
-## Steadying
+---
 
-This is not a "GTA V feel" mod. The car keeps the game's own weight, body roll, power, gearing and top speed, and it
-still slides. The steadying only ever works against the sideways speed, in proportion to it and under a ceiling
-(Light: at most 4 m/s² pulling away and 2.5 in corners), so it takes the snap out of a slide, not the slide.
+## What Changed vs. Original Better Driving (Summary of Modifications)
 
-One action, unbound until you bind it: **Steadying on or off**, to feel the difference against the game's own
-handling. Once a minute of driving the mod's log says how many frames it steadied and the strongest push.
+### 1. Dynamic 4-Mode GPS Autodrive
+Uses GTA VI's GPS-route cruise flag (`0x4000000`) to follow both manual map waypoints and active mission routes, updating live as speed limits change between city streets and highways:
 
-A pulled handbrake always gets the slide it asks for. It applies to cars and quads (and motorcycles if you turn that on), while all wheels are on the road. It stays out of jumps, reverse and big slides, and
-rests for half a second after the vehicle hits something.
+| Mode | Speed Target | Traffic Lights | Overtaking Rules |
+|---|---|---|---|
+| **Street** | `100%` of live road limit | Obeys lights | Legal same-direction moving traffic only |
+| **Cruise** | `+25%` over live road limit | Obeys lights | Legal same-direction moving traffic only |
+| **Fast** | `+55%` over live road limit | Ignores lights | Can use oncoming lane when radar confirms wide clearance |
+| **Race** | Unlimited (`60 m/s` AI pace) | Ignores lights | Can use oncoming lane when radar confirms wide clearance |
 
-## State
+- **Live mode switching:** change modes on the fly without restarting the route.
+- **Smooth power taper** near the mode ceiling (eliminates abrupt throttle-cut / exhaust backfire spasms).
+- **Automatic turn signals** in `Cruise`, `Fast`, and `Race` ahead of upcoming GPS turns and during overtakes (`Street` leaves signals to the game).
+- **Quiet HUD notifications:** hides repetitive temporary popups (*Adelantando*, *Esperando tráfico de frente*, *parking*, *stopping*, *arrived*) while still logging events to `vise.log` and showing mode switches / takeover messages.
 
-Passes its unit tests; **not yet proven in the game**: the sideways push, the speed-limit reading and the gearbox
-fields are taken from other mods' findings and have not been seen working here. The Sport gearbox writes one value
-in the game's memory, after checking the place looks like a gearbox. Everything runs inside PengVIn's fault guard: a fault turns
-the mod off for that run and is written to the mod's log. Switches set on a vehicle stay on it after you leave it.
+### 2. Read-Only C++20 Vehicle Radar (`betterdriving-radar.asi` v1.2.1)
+Built because GTA VI's sphere/closest-vehicle natives can fault on half-initialized pool slots in VODKA. The plugin performs **zero memory writes and zero hooks**:
 
-## Build and install
+- **Live vehicle pool scan at 10 Hz** via `ReadProcessMemory`.
+- **Real vehicle dimensions (v1.2.0):** queries `ENTITY::GET_ENTITY_MODEL` + cached `MISC::GET_MODEL_DIMENSIONS` (falling back to `ENTITY::_GET_ENTITY_LOCAL_BOUNDING_BOX`) to measure exact vehicle length & width for cars, vans, motorcycles (~2 m), and semi trucks (~12–13 m). Projects oriented bounding boxes (OBBs) onto our car's forward/lateral axes so **every distance check uses real bumper-to-bumper gaps** instead of center-to-center guesses.
+- **Slope-aware 200 m oncoming radar (v1.2.1):** vertical tolerance stays tight (`4.5 m`) inside `15 m` to ignore overpasses directly above/below, then opens with distance (`+0.14 * (|fwd| - 15)`, capped at `22 m`) so vehicles and tall trucks on hills/downslopes stay visible up to **`200 m`** ahead.
+- **Live NPC turn-signal awareness:** reads indicator channels via `VEHICLE::_GET_LIGHTS_STATE` for the nearest vehicle ahead and adjacent lane cars (ignoring blinkers on confirmed-stopped cars so red-light queues don't falsely block passing).
 
-With PengVIn's source in a folder named `PengVIn` beside this one (or its path set in `Cargo.toml`):
+### 3. Smart Overtaking & Safety Refinements
+- **Hysteresis at start (anti start-then-abort):** starting an overtake demands extra margin over the abort threshold (`+25 m` / `~0.8 s` more oncoming closing distance, `+8 m` extra clear space in adjacent lane, and `5.5 m` min stopped gap) so borderline traffic prevents starting instead of launching and immediately aborting.
+- **Pre-launch acceleration hold:** while still lined up directly behind the target car (`< 32 m`) and closing faster, engine power tapers gently until the nose pulls out into the clear lane — preventing rear-ending the target before the AI finishes steering.
+- **No sudden mid-overtake whip:** if a pass lane becomes blocked or oncoming traffic enters, it aborts cleanly back into lane and respects calmer cooldowns (`lane_blocked`: `2.5 s`, `oncoming`: `2.8 s`, `stalled`: `3.0 s`) instead of snapping directly left ↔ right at speed.
+- **Close-range & far-range GPS turn guard:** combines long-range (`≥ 22 m`) and cached close-range (`< 22 m`) turn detectors to block starting/switching overtakes and abort early (`gps_exit`) before corners and highway exits.
+- **Grass/curb-tolerant lane check + barrier LOS probe:** tolerates a small strip of grass/curb median (requires at least 2 real asphalt points across the target strip) while probing physical walls/guardrails at `1.0 m` height.
+- **Corner push (Fast/Race only):** when stopped (`< 4.3 km/h` for `1.8 s`) with your own lane clear right before a GPS turn (`≥ 25°`) blocked only by a **confirmed-stopped** (`< 3.6 km/h`) vehicle in the turn lane, gently pushes forward (`≤ 40 km/h`) around it to complete the turn.
+- **Free AI reversing:** the previous on-road reverse blocker was removed so GTA's AI can reverse freely when maneuvering out of tight spots.
 
-```bash
-cargo test
-cargo build --release
-```
+### 4. Exact Kinematic Queue Stopping & Arrival Fixes
+- **Distance-based stopping behind stopped traffic:** replaces soft force-only braking with a kinematic speed clamp (`v_max = sqrt(2 * 3.8 * rem)`) active from `22 m` down to **`4.0 m` radar gap** (~4.5–5 m visually). Holds `0 km/h` while the vehicle ahead stays stopped so GTA's AI can never creep forward into its bumper, and releases immediately once it moves.
+- **Comfortable moving cushion:** eases throttle from `14 m` real gap (light braking below `10 m`) behind moving traffic, with low-speed physical braking active down to `~5.4 km/h`.
+- **Reliable garage/curb arrival:** uses the closer of the raw waypoint pin or snapped road destination (`≤ 28 m`) to enter parking mode (still passes exact waypoint coords so driveways/garages work cleanly, with a `35 m / 10 s` safety cap), plus a **`12 s` backup** if halted with open road within `55 m` of the destination pin.
 
-Put `mod.toml` and `target/release/libbetter_driving.so` in `~/.local/share/PengVIn/mods/better-driving/`.
+### 5. Runtime Safety (Pause & Hot-Reload)
+- **Game pause detection:** monitors `MISC::GET_GAME_TIMER`; when frozen, holds script timers, controller/keyboard hotkeys, and physics forces (preventing queued forces or mode changes while paused, while keeping the `Insert` menu responsive).
+- **Clean unload cleanup:** clears `TASK::CLEAR_PED_TASKS`, disables `_REQUEST_AUTOPILOT_DRIVE_FLAG`, turns off `_SET_AUTOPILOT_ACTIVE`, zeroes steer bias, clears blinkers, and resets engine power on script reload/unload so the AI never keeps driving unchecked after an edit.
 
-The steadying follows what the Vikings Handling mod's page describes doing; the numbers are this mod's own and
-none of its code or files were used. How to read the driver's throttle and handbrake, and that engine power
-below 1 cuts the engine, are facts learnt from [Driving Overhaul](https://github.com/atef1995/gta6-driving-overhaul)'s
-source (GPL-3.0); none of its code is here.
+---
 
-MIT licence for the source; a built library links PengVIn's GPL-3.0-or-later `pengvin-mod` crate.
+## Vehicle Support Matrix
+
+| Vehicle Type | Autodrive | Radar / Overtake / Braking | Turn Signals | Parking | Manual Steadying |
+|---|---|---|---|---|---|
+| **Cars & Quads** | Yes (4 GPS modes) | Yes | Yes (`Cruise+`) | Yes | On by default |
+| **Motorcycles** | Yes (4 GPS modes) | Yes | Yes (`Cruise+`) | Yes | Off by default (toggle in menu) |
+| **Boats** | Yes (`TASK_BOAT_MISSION`, fixed mode pace) | No | No | Stops at `15 m` | No |
+| **Aircraft & Bicycles** | No (left to game) | No | No | No | No |
+
+---
+
+## Manual Assists & In-Game Menu
+
+Open `vise-menu` (`Insert` → *Extensions & Custom Menus* → *Better Driving*) to configure and persist:
+- **Steady launches & cornering** (`Off` / `Light` / `Strong`), plus optional **motorcycle steadying** (half strength) and **`+50%` rain boost**.
+- **Part-throttle road speed-limit hold** (`Off` / `At the limit` / `+10%` / `+20%`) with full-throttle kickdown.
+- **Engine power multiplier** (`Game's own` / `x1.25` / `x1.5` / `x2`).
+- **Sturdy vehicle**, **bulletproof tyres**, and **seatbelt**.
+
+---
+
+## Deep Dive & Building From Source
+
+See **[`vise/README.md`](vise/README.md)** for full technical documentation, radar JSON schema, verified GTA VI 1.0.2.1 natives/offsets, and MinGW-w64 compilation commands.
+
+This repository also retains the original upstream Rust/PengVIn source under `src/` (`Cargo.toml`, `mod.toml`) from **[mirrox1337/better-driving](https://github.com/mirrox1337/better-driving)** for reference.
+
+---
+
+## License & Credits
+
+- **[mirrox1337/better-driving](https://github.com/mirrox1337/better-driving)** — Original Better Driving mod & handling assist design (MIT License).
+- **[letilav0/VISE](https://github.com/letilav0/VISE)** — VISE plugin host, ABI headers, and Luau runtime.
+- **Kerosene** — GPS-route autodrive flag (`0x4000000`) & recovery patterns for GTA VI 1.0.2.1.
+- **ViceX / GotTwoApples / FasterMP / Exanety** — Verified GTA VI 1.0.2.1 vehicle pool offsets, light-channel hashes, and dimension natives.
+
+Licensed under the **MIT License** (see [`LICENSE`](LICENSE)).
