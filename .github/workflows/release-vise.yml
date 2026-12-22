@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g. v1.9.1-vise)'
+        description: 'Release tag (e.g. v1.9.2-vise)'
         required: true
-        default: 'v1.9.1-vise'
+        default: 'v1.9.2-vise'
   push:
     tags:
       - 'v*-vise'
@@ -48,4 +48,4 @@ jobs:
         run: |
           gh release create "$TAG" "BetterDriving-VISE-${TAG}.zip" "dist/plugins/betterdriving-radar.asi" "dist/scripts/betterdriving.luau" \
             --title "Better Driving — VISE Edition ($TAG)" \
-            --notes "Ready-to-install GTA VI 1.0.2.1 (VODKA + VISE) release. Extract the zip directly into your VODKA folder (places scripts/betterdriving.luau and plugins/betterdriving-radar.asi). Includes radar v1.2.1 (real vehicle dimensions, bumper-to-bumper gaps, slope-aware 200 m oncoming radar), overtake start hysteresis, pre-launch acceleration hold, close-range GPS turn guard, exact kinematic queue stopping (4 m radar gap), corner push for confirmed-stopped blockers, grass/curb tolerance, free AI reversing, arrival fix, pause detection, and clean unload cleanup. See README.md and vise/README.md for full details."
+            --notes "Ready-to-install GTA VI 1.0.2.1 (VODKA + VISE) release. Extract the zip directly into your VODKA folder (places scripts/betterdriving.luau and plugins/betterdriving-radar.asi). Highlights in v1.9.2-vise: radar-only overtaking during normal GPS cruise, curve & guardrail false-oncoming filters, real pass-time math before leaving GPS, 0.35 s sustained clear confirmation, open-lane holding after passing, 1.5 s NPC blinker latching, and idle cinematic camera fix. Includes radar v1.2.1. See README.md and vise/README.md for full details."

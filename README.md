@@ -8,7 +8,7 @@ It preserves Better Driving's manual handling assists (steadying, road speed-lim
 
 ## Quick Install (Precompiled Release)
 
-1. Download **`BetterDriving-VISE-v1.9.0-vise.zip`** from **[Releases](https://github.com/sephirods/better-driving/releases)**.
+1. Download **`BetterDriving-VISE-v1.9.2-vise.zip`** from **[Releases](https://github.com/sephirods/better-driving/releases)**.
 2. Extract it directly into your **VODKA** directory so the files land at:
    - `VODKA/scripts/betterdriving.luau`
    - `VODKA/plugins/betterdriving-radar.asi`
@@ -62,12 +62,15 @@ Built because GTA VI's sphere/closest-vehicle natives can fault on half-initiali
 - **Live vehicle pool scan at 10 Hz** via `ReadProcessMemory`.
 - **Real vehicle dimensions (v1.2.0):** queries `ENTITY::GET_ENTITY_MODEL` + cached `MISC::GET_MODEL_DIMENSIONS` (falling back to `ENTITY::_GET_ENTITY_LOCAL_BOUNDING_BOX`) to measure exact vehicle length & width for cars, vans, motorcycles (~2 m), and semi trucks (~12–13 m). Projects oriented bounding boxes (OBBs) onto our car's forward/lateral axes so **every distance check uses real bumper-to-bumper gaps** instead of center-to-center guesses.
 - **Slope-aware 200 m oncoming radar (v1.2.1):** vertical tolerance stays tight (`4.5 m`) inside `15 m` to ignore overpasses directly above/below, then opens with distance (`+0.14 * (|fwd| - 15)`, capped at `22 m`) so vehicles and tall trucks on hills/downslopes stay visible up to **`200 m`** ahead.
-- **Live NPC turn-signal awareness:** reads indicator channels via `VEHICLE::_GET_LIGHTS_STATE` for the nearest vehicle ahead and adjacent lane cars (ignoring blinkers on confirmed-stopped cars so red-light queues don't falsely block passing).
+- **Live NPC turn-signal awareness:** reads indicator channels via `VEHICLE::_GET_LIGHTS_STATE` for the nearest vehicle ahead and adjacent lane cars, latching active signals for `1.5 s` across blink pauses (cleared immediately when the lane empties, and ignoring blinkers on confirmed-stopped cars so red-light queues don't falsely block passing).
 
 ### 3. Smart Overtaking & Safety Refinements
-- **Hysteresis at start (anti start-then-abort):** starting an overtake demands extra margin over the abort threshold (`+25 m` / `~0.8 s` more oncoming closing distance, `+8 m` extra clear space in adjacent lane, and `5.5 m` min stopped gap) so borderline traffic prevents starting instead of launching and immediately aborting.
-- **Pre-launch acceleration hold:** while still lined up directly behind the target car (`< 32 m`) and closing faster, engine power tapers gently until the nose pulls out into the clear lane — preventing rear-ending the target before the AI finishes steering.
-- **No sudden mid-overtake whip:** if a pass lane becomes blocked or oncoming traffic enters, it aborts cleanly back into lane and respects calmer cooldowns (`lane_blocked`: `2.5 s`, `oncoming`: `2.8 s`, `stalled`: `3.0 s`) instead of snapping directly left ↔ right at speed.
+- **Radar-controlled overtaking only:** disables GTA's blind built-in overtake/weave flag during normal GPS cruise in `Cruise`, `Fast`, and `Race` so every lane change goes through the radar.
+- **Sustained confirmation & hysteresis at start:** requires `0.35 s` of continuous clear radar readings before leaving GPS (trigger capped at `52 m`), plus extra margin over abort thresholds (`+25 m` / `~0.8 s` more oncoming closing distance, `+8 m` extra adjacent lane room, and `5.5 m` min stopped gap) and real pass-time math against visible on-route oncoming cars.
+- **False-oncoming filters (curves & guardrails):** discards distant oncoming hits (`≥ 40 m`) that fall off the GPS curve (`≥ 8.5 m` lateral offset) or behind a continuous highway median/guardrail, keeping curved and divided multi-lane highways free of false aborts.
+- **Open-lane hold after passing:** once a pass clears, turns the signal off and holds the open lane instead of immediately dropping back behind traffic on the GPS line — returning to normal GPS on upcoming turns/exits, new obstacles (`< 26 m`), arrival, or every `45 s`.
+- **Pre-launch acceleration hold:** while still lined up directly behind the target car (`< 32 m`) and closing faster, engine power tapers gently until the nose pulls out into the clear lane.
+- **No sudden mid-overtake whip:** if a pass lane becomes blocked or oncoming traffic enters, it aborts cleanly back into lane and respects calmer cooldowns (`lane_blocked`: `2.5 s`, `oncoming`: `2.8 s`, `stalled`: `3.0 s`).
 - **Close-range & far-range GPS turn guard:** combines long-range (`≥ 22 m`) and cached close-range (`< 22 m`) turn detectors to block starting/switching overtakes and abort early (`gps_exit`) before corners and highway exits.
 - **Grass/curb-tolerant lane check + barrier LOS probe:** tolerates a small strip of grass/curb median (requires at least 2 real asphalt points across the target strip) while probing physical walls/guardrails at `1.0 m` height.
 - **Corner push (Fast/Race only):** when stopped (`< 4.3 km/h` for `1.8 s`) with your own lane clear right before a GPS turn (`≥ 25°`) blocked only by a **confirmed-stopped** (`< 3.6 km/h`) vehicle in the turn lane, gently pushes forward (`≤ 40 km/h`) around it to complete the turn.

@@ -1,4 +1,4 @@
-# Better Driving — VISE Edition (`v1.9.0-vise`)
+# Better Driving — VISE Edition (`v1.9.2-vise`)
 
 Technical reference, architecture, changelog, and build guide for the **GTA VI 1.0.2.1 (VODKA + VISE)** edition of [mirrox1337/better-driving](https://github.com/mirrox1337/better-driving).
 
@@ -54,14 +54,18 @@ Emitted every `0.10 s` while driving:
 
 - **Dynamic speed modes** (`AP_MODE_LIMIT_MULT` × `VEHICLE::_GET_SEGMENT_SPEED_LIMIT_FOR_VEHICLE`):
   - `Street`: `1.00×` (`0x104083` + `0x4000000`, obeys lights)
-  - `Cruise`: `1.25×` (`0x1490B7` + `0x4000000`, floor `13.4 m/s`, obeys lights)
-  - `Fast`: `1.55×` (`0x149037` + `0x4000000`, floor `15.6 m/s`, ignores lights)
-  - `Race`: unlimited (`0x149037` + `0x4000000`, `60 m/s` pace, ignores lights)
+  - `Cruise`: `1.25×` (`0x1090B7` + `0x4000000`, floor `13.4 m/s`, obeys lights, blind AI overtake off)
+  - `Fast`: `1.55×` (`0x109037` + `0x4000000`, floor `15.6 m/s`, ignores lights, blind AI overtake off)
+  - `Race`: unlimited (`0x109037` + `0x4000000`, `60 m/s` pace, ignores lights, blind AI overtake off)
 - **Overtake start vs. abort thresholds:**
+  - Trigger capped at **`52 m`** with **`0.35 s`** sustained clear confirmation before leaving GPS.
   - Stopped/crawling min start gap: **`5.5 m`** real (moving scales `clamp(4.5 + spd * 0.45, 5.5, 13.0)`).
   - Pre-launch `collision_risk` check prevents launching inside the abort envelope.
-  - Oncoming clearance (Fast/Race): start requires `max(safe_gap + 25, (my_spd + onc_spd) * 3.3)` (`+20` / `× 3.1` for slow oncoming `< 8 m/s`); abort uses `max(57, (my_spd + onc_spd) * 2.5)` (`max(43, ... * 2.4)` slow).
+  - Oncoming clearance (Fast/Race): start requires `max(safe_gap + 25, (my_spd + onc_spd) * 3.3)` plus real pass-time clearance (`(est_pass_spd + est_onc) * (pass_time + 1.0)`) against confirmed on-route oncoming cars; abort uses `max(57, (my_spd + onc_spd) * 2.5)` (`max(43, ... * 2.4)` slow).
+  - False-oncoming filters (`≥ 40 m`): ignores hits `≥ 8.5 m` off the GPS route curve or separated by two blocked barrier LOS probes (`10 m` & `22 m` ahead at `1.0 m` height).
   - Adjacent target lane room: start adds **`+8 m`** over abort (`17–23 m`).
+  - NPC blinker latch: **`1.5 s`** hold across flash dark periods, cleared immediately when the lane clears.
+  - Open-lane hold after pass: turns blinker off and cruises in `free_ap` until a GPS turn/exit, a new obstacle (`< 26 m`), arrival, or `45 s` resync.
   - Oncoming scan cap in script: **`200 m`** (`130 m` if first unmeasured frame).
   - Mid-overtake acceleration hold: tapers engine power while still straight behind target (`< 32 m` real gap, closing `> 2.5 m/s`).
   - Cooldowns: `clear` `0.35 s`, `collision_risk` `1.2 s`, `gps_exit` `1.5 s`, `timeout` `2.0 s`, `lane_blocked` `2.5 s`, `oncoming` `2.8 s`, `stalled` `3.0 s`.
@@ -81,6 +85,15 @@ Emitted every `0.10 s` while driving:
   - `vise.on_unload()` clears `TASK::CLEAR_PED_TASKS`, `_REQUEST_AUTOPILOT_DRIVE_FLAG(false)`, `_SET_AUTOPILOT_ACTIVE(false)`, steer bias, blinkers, and cheat power multiplier.
 
 ---
+
+## Changelog (`v1.9.2-vise`)
+
+- **Radar-only overtaking:** disabled GTA's blind built-in overtake flag (`0x40000`) during normal GPS cruise in `Cruise`, `Fast`, and `Race` (enabled only for radar-approved passes).
+- **Curve & guardrail oncoming filters:** ignores distant oncoming hits (`≥ 40 m`) off the GPS route (`≥ 8.5 m`) or behind continuous highway barriers (2 blocked LOS probes).
+- **Real pass-time check:** calculates full pass time before leaving GPS mode when a confirmed on-route oncoming car is visible.
+- **Sustained confirmation & lane holding:** added `0.35 s` sustained clear check, `52 m` max trigger cap, and open-lane holding after passing (blinker off, returns on turns/exits, new obstacles `< 26 m`, or `45 s`).
+- **Blink-pause latching:** holds active NPC turn signals for `1.5 s` across dark flashes, clearing immediately when the lane empties.
+- **Idle cinematic camera fix (`v1.9.1-vise`):** exits cinematic camera once when Autodrive starts instead of fighting the idle camera every tick.
 
 ## Changelog (`v1.9.0-vise`)
 
