@@ -2440,8 +2440,8 @@ local function drive(dt: number)
             ))
         end
 
-        -- Keep normal gameplay camera (never let autopilot force cinematic camera).
-        if next_mode ~= 0 then
+        -- Exit cinematic camera once when Autodrive starts (never fight GTA's idle cinematic camera every tick).
+        if state.auto == 0 and next_mode ~= 0 then
             local ok_cin, is_cin = try_call("CAMERA::IS_CINEMATIC_CAM_RENDERING", "->b")
             if ok_cin and is_cin == true then
                 try_call("CAMERA::_TRIGGER_CINEMATIC_CAM_EXIT", "->")
