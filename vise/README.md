@@ -48,8 +48,6 @@ Emitted every `0.10 s` while driving:
 - Behind: `bd` (center), `bg` (real gap)
 - Left / Right (`l*` / `r*`): `sb` (side blocked), `b` (blinker), `s` (adjacent vehicle speed m/s), `od` / `og` (oncoming center/gap), `os` (oncoming speed), `c` (crossing flag), `ad` / `ag` / `as` (farther same-direction car in lane)
 
-*(Note: `betterdriving.luau` includes a backward-compatible `rgap()` fallback if an older v1.1.0 radar without gap keys is present.)*
-
 ---
 
 ## Key Behavioral Constants in `betterdriving.luau`
@@ -91,10 +89,8 @@ Emitted every `0.10 s` while driving:
 - **Smooth overtaking:** added speed-scaled start gap (`5.5 m` stopped up to `13 m`), pre-launch acceleration hold behind target car, close-range (`< 22 m`) GPS turn guard, grass/curb-tolerant lane check (`≥ 2` asphalt samples, `1.0 m` barrier probe), removal of direct mid-pass whip switches, and calmer cooldowns (`2.5–3.0 s`).
 - **Corner push (Fast/Race):** gently pushes past a confirmed-stopped corner blocker when own lane is clear.
 - **Exact kinematic queue stopping:** clamps speed cleanly from `22 m` down to a rock-solid `4.0 m` radar stop gap (prevents AI creep to ~1 m).
-- **Reverse freedom:** removed the on-road AI reverse blocker so tight-spot maneuvering works naturally.
-- **Arrival fix:** checks closer of raw waypoint or road-snapped destination (`≤ 28 m`) + `12 s` clear-road stopped backup within `55 m`.
+- **Arrival handling:** checks closer of raw waypoint or road-snapped destination (`≤ 28 m`) + `12 s` clear-road stopped backup within `55 m`.
 - **Runtime safety:** added game-pause detection (`GET_GAME_TIMER`) and full driving-task cleanup on script unload/reload.
-- **Fixed forward declaration:** fixed `detect_gps_turn` declaration order so `update_corner_push` runs cleanly.
 
 ---
 

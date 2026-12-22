@@ -71,7 +71,7 @@ Built because GTA VI's sphere/closest-vehicle natives can fault on half-initiali
 - **Close-range & far-range GPS turn guard:** combines long-range (`≥ 22 m`) and cached close-range (`< 22 m`) turn detectors to block starting/switching overtakes and abort early (`gps_exit`) before corners and highway exits.
 - **Grass/curb-tolerant lane check + barrier LOS probe:** tolerates a small strip of grass/curb median (requires at least 2 real asphalt points across the target strip) while probing physical walls/guardrails at `1.0 m` height.
 - **Corner push (Fast/Race only):** when stopped (`< 4.3 km/h` for `1.8 s`) with your own lane clear right before a GPS turn (`≥ 25°`) blocked only by a **confirmed-stopped** (`< 3.6 km/h`) vehicle in the turn lane, gently pushes forward (`≤ 40 km/h`) around it to complete the turn.
-- **Free AI reversing:** the previous on-road reverse blocker was removed so GTA's AI can reverse freely when maneuvering out of tight spots.
+- **Free AI reversing:** GTA's AI is allowed to reverse freely when maneuvering out of tight spots.
 
 ### 4. Exact Kinematic Queue Stopping & Arrival Fixes
 - **Distance-based stopping behind stopped traffic:** replaces soft force-only braking with a kinematic speed clamp (`v_max = sqrt(2 * 3.8 * rem)`) active from `22 m` down to **`4.0 m` radar gap** (~4.5–5 m visually). Holds `0 km/h` while the vehicle ahead stays stopped so GTA's AI can never creep forward into its bumper, and releases immediately once it moves.
