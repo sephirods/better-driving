@@ -1,4 +1,4 @@
-# Better Driving — VISE Edition (`v1.9.3-vise`)
+# Better Driving — VISE Edition (`v1.9.4-vise`)
 
 Technical reference, architecture, changelog, and build guide for the **GTA VI 1.0.2.1 (VODKA + VISE)** edition of [mirrox1337/better-driving](https://github.com/mirrox1337/better-driving).
 
@@ -85,6 +85,10 @@ Emitted every `0.10 s` while driving:
   - `vise.on_unload()` clears `TASK::CLEAR_PED_TASKS`, `_REQUEST_AUTOPILOT_DRIVE_FLAG(false)`, `_SET_AUTOPILOT_ACTIVE(false)`, steer bias, blinkers, and cheat power multiplier.
 
 ---
+
+## Changelog (`v1.9.4-vise`)
+
+- **Stronger barrier & narrow-median detection:** lowered the physical barrier LOS probe to `0.75 m` across `2.5 m`, `7.5 m`, and `16.0 m` ahead to catch low guardrails and separators, rejects any side where an entire strip column (`1.5 m`, `2.4 m`, or `3.4 m`) is off-road (blocks crossing narrow grass medians), and removed the redundant `52 m` road check in favor of returning the verified `15 m` strip point.
 
 ## Changelog (`v1.9.3-vise`)
 

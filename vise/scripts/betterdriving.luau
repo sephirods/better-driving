@@ -723,10 +723,11 @@ local function is_lane_on_road(veh: string, side: number): (boolean, number, num
     local xs = { sign * 1.5, sign * 2.4, lane_x }
     local tx, ty, tz = 0.0, 0.0, 0.0
     local off_cnt, total_cnt = 0, 0
+    local col_off = { 0, 0, 0 }
     local bad_h_cnt = 0
     local bits = ""
     for _, py in ipairs(ys) do
-        for _, px in ipairs(xs) do
+        for ci, px in ipairs(xs) do
             local ok_p, wx, wy, wz = try_call("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", "h,v3->v3", veh, px, py, 0.0)
             if not ok_p or not is_finite(wx) or not is_finite(wy) or not is_finite(wz) then
                 ap_road_dbg[tag] = "offset"
@@ -736,6 +737,7 @@ local function is_lane_on_road(veh: string, side: number): (boolean, number, num
             local ok_rd, on_rd = try_call("PATH::IS_POINT_ON_ROAD", "v3->b", wx, wy, wz)
             if ok_rd and on_rd ~= true then
                 off_cnt += 1
+                col_off[ci] += 1
                 bits = bits .. "0"
             else
                 bits = bits .. (if ok_rd then "1" else "?")
@@ -751,8 +753,11 @@ local function is_lane_on_road(veh: string, side: number): (boolean, number, num
             end
         end
     end
-    -- Require majority real asphalt across the near strip so grass medians dividing opposite
-    -- carriageways are never crossed (still tolerates up to 4 odd painted/curb samples).
+    -- Reject continuous narrow grass medians (any full column off-road) AND overall off-road majority.
+    if col_off[1] >= #ys or col_off[2] >= #ys or col_off[3] >= #ys then
+        ap_road_dbg[tag] = string.format("median cols=%d,%d,%d bits=%s", col_off[1], col_off[2], col_off[3], bits)
+        return false, 0.0, 0.0, 0.0
+    end
     if total_cnt > 0 and off_cnt * 2 > total_cnt then
         ap_road_dbg[tag] = string.format("asph off=%d/%d hzoff=%d bits=%s", off_cnt, total_cnt, bad_h_cnt, bits)
         return false, 0.0, 0.0, 0.0
@@ -762,9 +767,9 @@ local function is_lane_on_road(veh: string, side: number): (boolean, number, num
         return false, 0.0, 0.0, 0.0
     end
 
-    -- Physical barrier / guardrail / wall check (flags 1 = world map + 16 = objects; 1.0 m clears low curbs).
-    for _, py in ipairs({ 2.5, 7.0 }) do
-        local ok_lp, lx, ly, lz = try_call("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", "h,v3->v3", veh, ox, py, 1.0)
+    -- Physical barrier / guardrail / wall check (flags 1 = world map + 16 = objects; 0.75 m catches low guardrails).
+    for _, py in ipairs({ 2.5, 7.5, 16.0 }) do
+        local ok_lp, lx, ly, lz = try_call("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", "h,v3->v3", veh, ox, py, 0.75)
         if ok_lp and is_finite(lx) and is_finite(ly) and is_finite(lz) then
             local ok_los, clear_los = try_call("ENTITY::HAS_ENTITY_CLEAR_LOS_TO_COORD", "h,v3,i32->b", veh, lx, ly, lz, 17)
             if ok_los and clear_los == false then
@@ -774,14 +779,6 @@ local function is_lane_on_road(veh: string, side: number): (boolean, number, num
         end
     end
 
-    local ok3, x3, y3, z3 = try_call("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", "h,v3->v3", veh, ox, 52.0, 0.0)
-    if ok3 and is_finite(x3) and is_finite(y3) and is_finite(z3) then
-        local ok_r3, r3 = try_call("PATH::IS_POINT_ON_ROAD", "v3->b", x3, y3, z3)
-        if not ok_r3 or r3 == true then
-            ap_road_dbg[tag] = "ok bits=" .. bits
-            return true, x3, y3, z3
-        end
-    end
     ap_road_dbg[tag] = "ok bits=" .. bits
     return true, tx, ty, tz
 end
