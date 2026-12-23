@@ -1660,6 +1660,16 @@ local function update_smart_overtake(me: string, veh: string, _wheel_speed: numb
                 stop_overtake(me, veh, "timeout")
                 return 0.0
             end
+            if my_speed < 0.8 and ad > 16.0 then
+                if ap_overtake_stall_since_ms < 0.0 then
+                    ap_overtake_stall_since_ms = now_ms
+                elseif (now_ms - ap_overtake_stall_since_ms) >= 2000.0 then
+                    stop_overtake(me, veh, "clear")
+                    return 0.0
+                end
+            else
+                ap_overtake_stall_since_ms = -1.0
+            end
             if ap_overtake_goal_x ~= nil and ap_overtake_goal_y ~= nil then
                 local ok_gp, gx, gy = try_call("ENTITY::GET_ENTITY_COORDS", "h,b->v3", veh, true)
                 if ok_gp and is_finite(gx) and is_finite(gy) and flat_dist(gx, gy, ap_overtake_goal_x, ap_overtake_goal_y) < 160.0 then
@@ -2045,53 +2055,13 @@ local function give_drive_task(me: string, veh: string, dest_x: number, dest_y: 
     end
 
     ap_using_gps = false
-    local ap_style = AP_MODE_STYLES[mode] or AUTOPILOT_STYLE
-    try_call("VEHICLE::_ALLOW_AUTOPILOT_FOR_VEHICLE", "h,b->", veh, true)
-    local ok_ap = try_call(
-        "TASK::_TASK_VEHICLE_AUTOPILOT_MISSION_COORS_TARGET",
-        "h,v3,f32,i32,i32,f32->",
-        veh,
-        dest_x,
-        dest_y,
-        dest_z,
-        pace,
-        ap_style,
-        AUTOPILOT_MISSION,
-        AUTOPILOT_STOP_RANGE
-    )
-    try_call("VEHICLE::_SET_AUTOPILOT_ACTIVE", "h,b->", veh, true)
-    try_call("TASK::_REQUEST_AUTOPILOT_DRIVE_FLAG", "h,b->", veh, no_limit)
-    if ok_ap then
-        vise.log(string.format(
-            "betterdriving: autopilot_mission (fallback) -> (%.1f, %.1f, %.1f) src=%s mode=%s pace=%.1f no_limit=%s style=0x%X aggr=%.2f",
-            dest_x,
-            dest_y,
-            dest_z,
-            dest_src or "reissue",
-            AP_MODE_NAMES[mode],
-            pace,
-            tostring(no_limit),
-            ap_style,
-            AP_MODE_AGGR[mode] or 0.0
-        ))
-        return true
-    end
-    local ok_legacy = try_call(
-        "TASK::TASK_VEHICLE_DRIVE_TO_COORD",
-        "h,h,v3,f32,i32,u64,i32,f32,f32->",
-        me,
-        veh,
-        dest_x,
-        dest_y,
-        dest_z,
-        pace,
-        0,
-        ZERO_U64,
-        CRUISE_STYLE,
-        10.0,
-        -1.0
-    )
-    return ok_legacy
+    vise.log(string.format(
+        "betterdriving: gps_cruise unavailable/failed (use_gps=%s src=%s mode=%s) — fallback disabled",
+        tostring(use_gps),
+        dest_src or "reissue",
+        AP_MODE_NAMES[mode]
+    ))
+    return false
 end
 
 -- Verified GTA VI 1.0.2.1 light-channel hashes for VEHICLE::_SET_LIGHTS_STATE / _GET_LIGHTS_STATE
@@ -2451,9 +2421,10 @@ local function drive(dt: number)
     -- Autodrive: Kerosene GPS-route cruise (with road-node fallback, stuck reverse, lost-way recovery, and boats).
     if ask ~= nil or state.auto ~= 0 or ap_pace_changed then
         local braking = (pad_axis("LT") > 0.3) or key_down("S")
+        local accelerating = (pad_axis("RT") > 0.3) or key_down("W")
         local ok_wp, wp_active = try_call("MAP::IS_WAYPOINT_ACTIVE", "->b")
         local has_dest = (ok_wp and wp_active == true) or has_any_gps_route()
-        local next_mode, say = step_autodrive(state.auto, ask, veh ~= nil, braking, has_dest)
+        local next_mode, say = step_autodrive(state.auto, ask, veh ~= nil, braking or accelerating, has_dest)
         local mode_switched = ap_pace_changed and next_mode == 2 and not ap_parking
         ap_pace_changed = false
 
@@ -2495,25 +2466,34 @@ local function drive(dt: number)
                 try_call("TASK::SET_DRIVE_TASK_CRUISE_SPEED", "h,f32->", me, pace)
             end
         elseif veh ~= nil and mode_switched then
-            -- Live speed / style / aggression update without restarting GPS cruise task.
-            if ap_using_gps and state.kind ~= 3 and not ap_reversing then
-                local gps_flags = bit32.bor(AP_GPS_STYLES[ap_speed_mode] or CRUISE_STYLE, K_GPS_ROUTE)
-                local pace = ap_target_speed(veh)
-                apply_driver_stats(me, ap_speed_mode)
-                try_call("TASK::_REQUEST_AUTOPILOT_DRIVE_FLAG", "h,b->", veh, AP_MODE_NO_LIMIT[ap_speed_mode])
-                try_call("TASK::SET_DRIVE_TASK_DRIVING_STYLE", "h,i32->", me, gps_flags)
-                try_call("TASK::SET_DRIVE_TASK_CRUISE_SPEED", "h,f32->", me, pace)
-                ap_last_cruise_pace = pace
-                vise.log(string.format(
-                    "betterdriving: live mode update -> %s pace=%.1f flags=0x%X aggr=%.2f",
-                    AP_MODE_NAMES[ap_speed_mode],
-                    pace,
-                    gps_flags,
-                    AP_MODE_AGGR[ap_speed_mode] or 0.0
-                ))
-            elseif not ap_reversing and ap_dest_x ~= nil and ap_dest_y ~= nil and ap_dest_z ~= nil then
+            -- Clean restart on mode switch (same as quick off -> on) so nothing carries over from the previous mode.
+            reset_ap_state()
+            set_ap_blinker(veh, 0)
+            try_call("TASK::_REQUEST_AUTOPILOT_DRIVE_FLAG", "h,b->", veh, false)
+            try_call("VEHICLE::_SET_AUTOPILOT_ACTIVE", "h,b->", veh, false)
+            try_call("TASK::CLEAR_PED_TASKS", "h,b->", me, true)
+            local ok_wc, wx, wy, wz, dest_slot, dest_src = get_destination_coords(veh)
+            if ok_wc and is_finite(wx) and is_finite(wy) and is_finite(wz) then
+                local ok_pos, cx, cy, cz = try_call("ENTITY::GET_ENTITY_COORDS", "h,b->v3", veh, true)
+                local car_x = if ok_pos and is_finite(cx) then cx else wx
+                local car_y = if ok_pos and is_finite(cy) then cy else wy
+                local car_z = if ok_pos and is_finite(cz) then cz else wz
+                local dx, dy, dz = wx, wy, wz
+                if state.kind ~= 3 then
+                    dx, dy, dz = snap_to_road(wx, wy, wz, car_z)
+                end
+                ap_wp_x, ap_wp_y, ap_wp_z = wx, wy, wz
+                ap_dest_x, ap_dest_y, ap_dest_z = dx, dy, dz
+                ap_gps_slot = dest_slot
+                ap_gps_off = false
+                ap_parking = false
+                ap_park_force_stop = false
+                ap_retries = 0
+                reset_ap_tracking(car_x, car_y, wx, wy, dx, dy)
                 local want_gps = (state.kind ~= 3) and (not ap_gps_off) and has_any_gps_route()
-                give_drive_task(me, veh, ap_dest_x, ap_dest_y, ap_dest_z, ap_speed_mode, want_gps, "mode_switch")
+                give_drive_task(me, veh, dx, dy, dz, ap_speed_mode, want_gps, dest_src)
+                ap_check_at = now_ms + 1000.0
+                vise.log("betterdriving: mode switch restart -> " .. AP_MODE_NAMES[ap_speed_mode])
             end
         elseif next_mode == 0 and state.auto ~= 0 and veh ~= nil then
             reset_ap_state()
@@ -2605,15 +2585,19 @@ local function drive(dt: number)
                             end
                         else
                             ap_near_stop_since_ms = -1.0
-                            -- Lost-way recovery while following GPS route: switch to snapped road-node fallback.
+                            -- Lost-way recovery while following GPS route: re-issue normal GPS cruise instead of fallback.
                             if state.kind ~= 3 and ap_using_gps and lost_way(left, spd) then
-                                ap_gps_off = true
-                                ap_still_since_ms = -1.0
                                 local dx = ap_dest_x or ap_wp_x
                                 local dy = ap_dest_y or ap_wp_y
                                 local dz = ap_dest_z or ap_wp_z
-                                give_drive_task(me, veh, dx, dy, dz, ap_speed_mode, false, "lost_way_fallback")
-                                notify("Autodrive: switching to direct road route", 2200)
+                                reset_ap_tracking(px, py, ap_wp_x, ap_wp_y, dx, dy)
+                                local want_gps = has_any_gps_route()
+                                if want_gps then
+                                    give_drive_task(me, veh, dx, dy, dz, ap_speed_mode, true, "lost_way_reissue")
+                                    vise.log("betterdriving: lost way -> re-issued gps_cruise")
+                                else
+                                    vise.log("betterdriving: lost way -> no GPS route active")
+                                end
                             elseif not ap_slow_zone and left < AP_SLOW_ZONE_DIST and AP_MODE_SPEEDS[ap_speed_mode] > AP_SLOW_ZONE_SPEED then
                                 ap_slow_zone = true
                                 if ap_using_gps then
@@ -3181,18 +3165,18 @@ vise.log("betterdriving: 1.7.4 VISE Luau port loaded (LB+D-pad: L/R Street/Cruis
 
 local function cycle_autodrive(dir: number)
     if state.auto == 0 then
-        -- Forward starts at Street; backward starts at Fast.
-        ap_speed_mode = if dir >= 0 then 1 else #AP_MODE_NAMES
+        -- Always resume the last used speed mode regardless of Left/Right.
         ask = 2
-    elseif state.auto == 2 and not ap_parking then
+    elseif state.auto == 2 then
         local nxt = ap_speed_mode + dir
-        if nxt >= 1 and nxt <= #AP_MODE_NAMES then
-            ap_speed_mode = nxt
-            ap_pace_changed = true
-            notify("Autodrive: " .. AP_MODE_NAMES[ap_speed_mode], 1500)
-        else
-            ask = 2 -- wrapped past end/start -> turn off
+        if nxt > #AP_MODE_NAMES then
+            nxt = 1
+        elseif nxt < 1 then
+            nxt = #AP_MODE_NAMES
         end
+        ap_speed_mode = nxt
+        ap_pace_changed = true
+        notify("Autodrive: " .. AP_MODE_NAMES[ap_speed_mode], 1500)
     else
         ask = 2 -- while parking -> turn off
     end

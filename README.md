@@ -8,7 +8,7 @@ It preserves Better Driving's manual handling assists (steadying, road speed-lim
 
 ## Quick Install (Precompiled Release)
 
-1. Download **`BetterDriving-VISE-v1.9.4-vise.zip`** from **[Releases](https://github.com/sephirods/better-driving/releases)**.
+1. Download **`BetterDriving-VISE-v1.9.5-vise.zip`** from **[Releases](https://github.com/sephirods/better-driving/releases)**.
 2. Extract it directly into your **VODKA** directory so the files land at:
    - `VODKA/scripts/betterdriving.luau`
    - `VODKA/plugins/betterdriving-radar.asi`
@@ -23,11 +23,11 @@ It preserves Better Driving's manual handling assists (steadying, road speed-lim
 ### Controller *(active in vehicles only — never affects `LB` on foot)*
 | Input | Action |
 |---|---|
-| `LB + D-Pad Right` | Start Autodrive (`Street`) / step up (`Street → Cruise → Fast → Race → Off`) |
-| `LB + D-Pad Left` | Start Autodrive (`Race`) / step down (`Race → Fast → Cruise → Street → Off`) |
+| `LB + D-Pad Right` | Start Autodrive (last used mode) / wrap up (`Street → Cruise → Fast → Race → Street`) |
+| `LB + D-Pad Left` | Start Autodrive (last used mode) / wrap down (`Race → Fast → Cruise → Street → Race`) |
 | `LB + D-Pad Up` | Toggle manual steadying on / off |
 | `LB + D-Pad Down` | Toggle manual road speed-limit hold on / off |
-| `LT` (Brake) | Immediately cancel Autodrive and take back the wheel |
+| `LT` / `RT` (Brake or Throttle) | Immediately cancel Autodrive and take back the wheel |
 
 ### Keyboard
 | Key | Action |

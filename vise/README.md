@@ -1,4 +1,4 @@
-# Better Driving — VISE Edition (`v1.9.4-vise`)
+# Better Driving — VISE Edition (`v1.9.5-vise`)
 
 Technical reference, architecture, changelog, and build guide for the **GTA VI 1.0.2.1 (VODKA + VISE)** edition of [mirrox1337/better-driving](https://github.com/mirrox1337/better-driving).
 
@@ -85,6 +85,14 @@ Emitted every `0.10 s` while driving:
   - `vise.on_unload()` clears `TASK::CLEAR_PED_TASKS`, `_REQUEST_AUTOPILOT_DRIVE_FLAG(false)`, `_SET_AUTOPILOT_ACTIVE(false)`, steer bias, blinkers, and cheat power multiplier.
 
 ---
+
+## Changelog (`v1.9.5-vise`)
+
+- **Open-lane hold stall guard:** if `free_ap` halts (`< 0.8 m/s`) with an empty road ahead (`> 16 m`) for `2 s` during open-lane holding, returns immediately to normal GPS cruise instead of waiting up to `45 s`.
+- **Throttle takeover:** pressing `RT` (`> 30%`) or `W` cancels Autodrive immediately alongside brake (`LT` / `S`).
+- **Resume last mode & circular rotation:** starting Autodrive with either `LB + D-Pad Right` or `Left` always resumes the last used speed mode, and cycling wraps circularly (`Street ↔ Cruise ↔ Fast ↔ Race`, including while parking) instead of unexpectedly turning off.
+- **Clean restart on mode switch:** switching speed modes resets previous state (blinkers, overtake, prior task) and starts fresh in the new mode toward the current destination.
+- **GPS-only driving (removed fallback):** removed the `autopilot_mission (fallback)` and legacy `TASK_VEHICLE_DRIVE_TO_COORD` fallback from `give_drive_task`; `lost_way` now resets progress tracking and re-issues normal `gps_cruise` instead of switching to direct fallback, and logs silently instead of showing the `switching to direct road route` popup.
 
 ## Changelog (`v1.9.4-vise`)
 
