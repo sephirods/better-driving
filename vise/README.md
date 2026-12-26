@@ -1,4 +1,4 @@
-# Better Driving — VISE Edition (`v1.9.5-vise`)
+# Better Driving — VISE Edition (`v1.9.6-vise`)
 
 Technical reference, architecture, changelog, and build guide for the **GTA VI 1.0.2.1 (VODKA + VISE)** edition of [mirrox1337/better-driving](https://github.com/mirrox1337/better-driving).
 
@@ -85,6 +85,11 @@ Emitted every `0.10 s` while driving:
   - `vise.on_unload()` clears `TASK::CLEAR_PED_TASKS`, `_REQUEST_AUTOPILOT_DRIVE_FLAG(false)`, `_SET_AUTOPILOT_ACTIVE(false)`, steer bias, blinkers, and cheat power multiplier.
 
 ---
+
+## Changelog (`v1.9.6-vise`)
+
+- **GPS Autodrive anti-drift steadying:** enables a stronger lateral anti-drift assist exclusively while GPS Autodrive is active (not parking; cars full strength, motorcycles half strength with `bikes` option). Clamps up to `12 m/s²` (`14 m/s²` with rain assistance), stays active through `35°–60°` slip fade, requires all wheels on the road, pauses `0.5 s` after collisions, and automatically disables back to the user's manual steadying settings on arrival, parking, or takeover.
+- **Open-lane hold diagnostics:** logs `holding_lane` telemetry every `0.5 s` (speed, ahead gap, distance to temporary `free_ap` goal, elapsed/stall timers, exit reason, and goal refresh events) to `vise.log` without changing driving behavior.
 
 ## Changelog (`v1.9.5-vise`)
 

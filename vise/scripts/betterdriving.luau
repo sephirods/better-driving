@@ -1124,6 +1124,7 @@ local function apply_overtake_style(me: string, veh: string, overtaking: boolean
 end
 
 local ap_overtake_holding_lane = false
+local ap_hold_log_at_ms = 0.0
 local ap_overtake_ready_side = 0
 local ap_overtake_ready_since_ms = -1.0
 
@@ -1652,11 +1653,20 @@ local function update_smart_overtake(me: string, veh: string, _wheel_speed: numb
         if ap_overtake_holding_lane then
             -- Stay smoothly in the clear lane after passing instead of bouncing straight back into traffic.
             -- Return to normal GPS only on a turn/exit, a new obstacle ahead in this lane, or a 45 s resync.
+            local goal_d = -1.0
+            if ap_overtake_goal_x ~= nil and ap_overtake_goal_y ~= nil then
+                local ok_gp, gx, gy = try_call("ENTITY::GET_ENTITY_COORDS", "h,b->v3", veh, true)
+                if ok_gp and is_finite(gx) and is_finite(gy) then
+                    goal_d = flat_dist(gx, gy, ap_overtake_goal_x, ap_overtake_goal_y)
+                end
+            end
             if ad < 26.0 then
+                vise.log(string.format("betterdriving: holding_lane exit (obstacle ad=%.1fm spd=%.1fkmh goal_d=%.1fm elapsed=%.1fs)", ad, my_speed * 3.6, goal_d, elapsed_ms / 1000.0))
                 stop_overtake(me, veh, "clear")
                 return 0.0
             end
             if elapsed_ms > 45000.0 then
+                vise.log(string.format("betterdriving: holding_lane exit (timeout spd=%.1fkmh goal_d=%.1fm)", my_speed * 3.6, goal_d))
                 stop_overtake(me, veh, "timeout")
                 return 0.0
             end
@@ -1664,17 +1674,31 @@ local function update_smart_overtake(me: string, veh: string, _wheel_speed: numb
                 if ap_overtake_stall_since_ms < 0.0 then
                     ap_overtake_stall_since_ms = now_ms
                 elseif (now_ms - ap_overtake_stall_since_ms) >= 2000.0 then
+                    vise.log(string.format("betterdriving: holding_lane exit (stall 2s spd=%.1fkmh ad=%.1fm goal_d=%.1fm elapsed=%.1fs)", my_speed * 3.6, ad, goal_d, elapsed_ms / 1000.0))
                     stop_overtake(me, veh, "clear")
                     return 0.0
                 end
             else
                 ap_overtake_stall_since_ms = -1.0
             end
-            if ap_overtake_goal_x ~= nil and ap_overtake_goal_y ~= nil then
-                local ok_gp, gx, gy = try_call("ENTITY::GET_ENTITY_COORDS", "h,b->v3", veh, true)
-                if ok_gp and is_finite(gx) and is_finite(gy) and flat_dist(gx, gy, ap_overtake_goal_x, ap_overtake_goal_y) < 160.0 then
-                    apply_overtake_style(me, veh, true)
-                end
+            if now_ms >= ap_hold_log_at_ms then
+                ap_hold_log_at_ms = now_ms + 500.0
+                local stall_s = if ap_overtake_stall_since_ms >= 0.0 then (now_ms - ap_overtake_stall_since_ms) / 1000.0 else 0.0
+                vise.log(string.format(
+                    "betterdriving: holding_lane spd=%.1fkmh ad=%.1fm goal_d=%.1fm elapsed=%.1fs stall=%.1fs exit=%d/%.0fm took=%s",
+                    my_speed * 3.6,
+                    ad,
+                    goal_d,
+                    elapsed_ms / 1000.0,
+                    stall_s,
+                    exit_dir,
+                    exit_dist,
+                    tostring(ap_overtake_took_task)
+                ))
+            end
+            if goal_d >= 0.0 and goal_d < 160.0 then
+                apply_overtake_style(me, veh, true)
+                vise.log(string.format("betterdriving: holding_lane refresh goal (prev_d=%.1fm)", goal_d))
             end
             set_steer_bias(veh, 0.0)
             return 0.0
@@ -1736,6 +1760,7 @@ local function update_smart_overtake(me: string, veh: string, _wheel_speed: numb
                 ap_overtake_clear_at_ms = now_ms + 800.0
             elseif now_ms >= ap_overtake_clear_at_ms then
                 ap_overtake_holding_lane = true
+                ap_hold_log_at_ms = 0.0
                 ap_overtake_clear_at_ms = 0.0
                 vise.log("betterdriving: overtake clear -> holding lane")
                 return 0.0
@@ -3063,7 +3088,11 @@ local function drive(dt: number)
     end
 
     -- Steadying force against sideways slip while all wheels are on the road.
-    local steadied = on and not paused and state.auto == 0 and (state.kind == 1 or (state.kind == 2 and cfg.bikes))
+    -- During active GPS Autodrive (cars/bikes, not parking), run a stronger anti-drift assist that
+    -- automatically turns off the moment Autodrive ends, parks, or is cancelled.
+    local land_ok = (state.kind == 1 or (state.kind == 2 and cfg.bikes))
+    local steadied = on and not paused and state.auto == 0 and land_ok
+    local ap_steady = on and state.auto == 2 and not ap_parking and land_ok
     local launch = if steadied then cfg.launch else 1
     local corner = if steadied then cfg.corner else 1
 
@@ -3075,7 +3104,7 @@ local function drive(dt: number)
         state.at_x, state.at_y, state.at_z = nil, nil, nil
     end
 
-    if (launch + corner) > 2 then
+    if ap_steady or (launch + corner) > 2 then
         local ok_col, hit = try_call("ENTITY::HAS_ENTITY_COLLIDED_WITH_ANYTHING", "h->b", veh)
         if ok_col and hit == true then
             state.rest_until = now_ms + 500.0
@@ -3102,7 +3131,16 @@ local function drive(dt: number)
             and speed > 2.0 and now_ms >= state.rest_until and not handbraking
         then
             local side, forward = across_along(vx, vy, vz, fx, fy, fz)
-            local push = compute_assist(launch, corner, side, forward)
+            local push = 0.0
+            if ap_steady then
+                if is_finite(side) and is_finite(forward) and forward >= 0.5 and side ~= 0.0 then
+                    local slip = math.deg(math.atan2(math.abs(side), forward))
+                    local mag = math.min(5.0 * math.abs(side), 12.0) * fade(slip, 35.0, 60.0)
+                    push = if side > 0.0 then -mag else mag
+                end
+            else
+                push = compute_assist(launch, corner, side, forward)
+            end
             if push ~= 0.0 and cfg.wet then
                 local ok_rain, rain = try_call("MISC::GET_RAIN_LEVEL", "->f32")
                 if ok_rain and is_finite(rain) then
@@ -3112,8 +3150,9 @@ local function drive(dt: number)
             if state.kind == 2 then
                 push *= B.BIKE_SHARE
             end
-            -- Safety clamp matches original ceiling (6 m/s^2 * 1.5 wet = 9 m/s^2).
-            push = clamp(push, -9.0, 9.0)
+            -- Safety clamp: 9 m/s^2 manual ceiling (original), 14 m/s^2 during GPS Autodrive anti-drift.
+            local push_lim = if ap_steady then 14.0 else 9.0
+            push = clamp(push, -push_lim, push_lim)
             if push ~= 0.0 then
                 local ok_w, all_wheels = try_call("VEHICLE::IS_VEHICLE_ON_ALL_WHEELS", "h->b", veh)
                 if ok_w and all_wheels == true then

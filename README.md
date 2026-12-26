@@ -8,7 +8,7 @@ It preserves Better Driving's manual handling assists (steadying, road speed-lim
 
 ## Quick Install (Precompiled Release)
 
-1. Download **`BetterDriving-VISE-v1.9.5-vise.zip`** from **[Releases](https://github.com/sephirods/better-driving/releases)**.
+1. Download **`BetterDriving-VISE-v1.9.6-vise.zip`** from **[Releases](https://github.com/sephirods/better-driving/releases)**.
 2. Extract it directly into your **VODKA** directory so the files land at:
    - `VODKA/scripts/betterdriving.luau`
    - `VODKA/plugins/betterdriving-radar.asi`
